@@ -26,6 +26,8 @@ import {
   type FleetNode,
 } from "../shared/contracts";
 
+import { setHoverTitle } from "./web";
+
 export type Tone = "default" | "accent" | "success" | "warning" | "danger" | "muted";
 
 export const MONO_FONT = Platform.select({
@@ -780,6 +782,68 @@ export function ModalFooter({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+    </View>
+  );
+}
+
+export function ClientStatePill({
+  theme, compact, label, state, tip, hoverText = tip, hint, busy, disabled, onPress, onLongPress,
+}: {
+  theme: PluginTheme;
+  compact: boolean;
+  label: string;
+  state: "on" | "off" | "missing" | "unknown";
+  tip: string;
+  hoverText?: string;
+  hint?: string;
+  busy?: boolean;
+  disabled?: boolean;
+  onPress(): void;
+  onLongPress?(): void;
+}) {
+  const c = theme.colors;
+  const icon = state === "unknown" ? "CircleHelp" : state === "on" ? "CircleCheck" : state === "off" ? "CirclePause" : "Plus";
+  const iconColor = state === "on" ? c.statusSuccess : c.foregroundMuted;
+  return (
+    <View collapsable={false} ref={(node) => setHoverTitle(node, hoverText)}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={tip}
+        accessibilityState={{ checked: state === "unknown" ? "mixed" : state === "on", disabled: disabled || busy, busy }}
+        accessibilityHint={hint}
+        disabled={disabled || busy}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={450}
+        style={({ pressed }) => ({
+          minHeight: compact ? 34 : 28,
+          paddingHorizontal: compact ? 11 : 9,
+          borderRadius: 999,
+          borderWidth: 1,
+          borderStyle: state === "missing" ? "dashed" : "solid",
+          borderColor: state === "on" ? c.statusSuccess : c.border,
+          backgroundColor: state === "missing" ? c.surface0 : c.surface2,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          opacity: disabled && !busy ? 0.55 : pressed ? 0.7 : 1,
+        })}
+      >
+        {busy ? (
+          <ActivityIndicator size="small" color={iconColor} />
+        ) : (
+          <Icon name={icon} size={13} color={iconColor} />
+        )}
+        <Text
+          style={{
+            color: state === "on" ? c.foreground : c.foregroundMuted,
+            fontSize: 12,
+            fontWeight: state === "on" ? "600" : "500",
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
     </View>
   );
 }

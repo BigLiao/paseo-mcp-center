@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import {
   CLIENT_TARGETS,
   CLIENT_TARGET_META,
+  PLUGIN_INSTALL_HINT,
   fleetGetConfigRpc,
   fleetOverviewRpc,
   fleetProbeRpc,
@@ -26,6 +27,7 @@ import {
   Badge,
   Button,
   Card,
+  ClientStatePill,
   Checkbox,
   Chip,
   Divider,
@@ -628,9 +630,8 @@ export function McpCenterScreen({ theme, layout }: PluginScreenProps) {
             tone={selectedNode.status === "plugin_missing" ? "warning" : "danger"}
             title={`${selectedNode.label} · ${hostStatusLabel(selectedNode.status)}`}
             message={
-              selectedNode.status === "plugin_missing"
-                ? `${selectedNode.error ?? "目标主机未安装插件"}\n请在该主机上安装并启用 paseo-mcp-center，然后点击刷新。`
-                : (selectedNode.error ?? "无法连接该主机")
+              selectedNode.error ??
+              (selectedNode.status === "plugin_missing" ? PLUGIN_INSTALL_HINT : "无法连接该主机")
             }
           />
         ) : null}
@@ -904,6 +905,7 @@ export function McpCenterScreen({ theme, layout }: PluginScreenProps) {
                 theme={theme}
                 compact={compact}
                 target={target}
+                configPath={host.inventory?.targets.find((t) => t.target === target)?.path}
                 entry={server.entries.find((e) => e.target === target)}
                 busy={togglingKey === `${key}::${target}` || busyAll}
                 disabled={!online || (togglingKey !== null && togglingKey !== `${key}::${target}`)}
@@ -1256,6 +1258,7 @@ function ClientPill({
   theme,
   compact,
   target,
+  configPath,
   entry,
   busy,
   disabled,
@@ -1265,6 +1268,7 @@ function ClientPill({
   theme: PluginTheme;
   compact: boolean;
   target: ClientTarget;
+  configPath?: string;
   entry: ServerTargetEntry | undefined;
   busy: boolean;
   disabled: boolean;
@@ -1272,57 +1276,19 @@ function ClientPill({
   /** Shortcut to delete from just this client; only offered when it has a config. */
   onLongPress(): void;
 }) {
-  const c = theme.colors;
   const meta = CLIENT_TARGET_META[target];
   const state = !entry ? "missing" : entry.enabled ? "on" : "off";
-  const icon = state === "on" ? "CircleCheck" : state === "off" ? "CirclePause" : "Plus";
-  const iconColor = state === "on" ? c.statusSuccess : c.foregroundMuted;
   const tip =
     state === "on"
-      ? `${meta.label}（${meta.defaultPath}）已启用，点击停用并保留配置`
+      ? `${meta.label}（${configPath ?? meta.defaultPath}）已启用，点击停用并保留配置`
       : state === "off"
-        ? `${meta.label}（${meta.defaultPath}）已停用，点击重新启用`
-        : `${meta.label}（${meta.defaultPath}）未配置，点击克隆配置并启用`;
+        ? `${meta.label}（${configPath ?? meta.defaultPath}）已停用，点击重新启用`
+        : `${meta.label}（${configPath ?? meta.defaultPath}）未配置，点击克隆配置并启用`;
 
   return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={tip}
-      accessibilityState={{ checked: state === "on", disabled: disabled || busy, busy }}
-      accessibilityHint={entry ? "长按可从该客户端删除" : undefined}
-      disabled={disabled || busy}
-      onPress={onPress}
-      onLongPress={entry ? onLongPress : undefined}
-      delayLongPress={450}
-      style={({ pressed }) => ({
-        minHeight: compact ? 34 : 28,
-        paddingHorizontal: compact ? 11 : 9,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderStyle: state === "missing" ? "dashed" : "solid",
-        borderColor: state === "on" ? c.statusSuccess : c.border,
-        backgroundColor: state === "missing" ? c.surface0 : c.surface2,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 5,
-        opacity: disabled && !busy ? 0.55 : pressed ? 0.7 : 1,
-      })}
-    >
-      {busy ? (
-        <ActivityIndicator size="small" color={iconColor} />
-      ) : (
-        <Icon name={icon} size={13} color={iconColor} />
-      )}
-      <Text
-        style={{
-          color: state === "on" ? c.foreground : c.foregroundMuted,
-          fontSize: 12,
-          fontWeight: state === "on" ? "600" : "500",
-        }}
-      >
-        {meta.shortLabel}
-      </Text>
-    </Pressable>
+    <ClientStatePill theme={theme} compact={compact} state={state} label={meta.shortLabel}
+      tip={tip} busy={busy} disabled={disabled} onPress={onPress} onLongPress={entry ? onLongPress : undefined}
+      hint={entry ? "长按可从该客户端删除" : undefined} />
   );
 }
 

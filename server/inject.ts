@@ -21,7 +21,7 @@ function toPaseoMcpEntry(config: McpServerConfig) {
 }
 
 export function registerSessionInjection(server: PluginServerContext) {
-  return server.before("agent.session_open", ({ request }) => {
+  return server.addHook("agent.open.before", async ({ request }) => {
     const store = readPaseoInjectStore();
     const enabledEntries = Object.entries(store.services).filter(([, item]) => item.enabled);
     if (enabledEntries.length === 0) return;

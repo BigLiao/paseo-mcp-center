@@ -5,7 +5,7 @@ import type { PaseoApi } from "@getpaseo/client";
 import { createHostClient } from "@getpaseo/client/node";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PluginRpcContract, RpcInput, RpcOutput } from "@getpaseo/plugin";
-import { PLUGIN_ID } from "../shared/contracts";
+import { PLUGIN_ID, PLUGIN_INSTALL_HINT } from "../shared/contracts";
 import { getPaseoHome } from "./adapters";
 
 export interface StoredHostEntry {
@@ -132,7 +132,7 @@ export function classifyRemoteError(error: unknown): {
 } {
   const raw = error instanceof Error ? error.message : String(error);
   const clean = sanitizeErrorText(raw);
-  const lower = clean.toLowerCase();
+  const lower = clean.split(" requestType=", 1)[0].toLowerCase();
 
   if (
     lower.includes("plugin") &&
@@ -147,7 +147,7 @@ export function classifyRemoteError(error: unknown): {
     const prefix = `远端主机未安装或未启用 ${PLUGIN_ID} 插件`;
     return {
       kind: "plugin_missing",
-      message: clean.startsWith(prefix) ? clean : `${prefix}（${clean}）`,
+      message: clean.startsWith(prefix) ? clean : `${prefix}（${clean}）\n${PLUGIN_INSTALL_HINT}`,
     };
   }
 

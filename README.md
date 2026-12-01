@@ -1,6 +1,6 @@
 # Paseo MCP Center
 
-一个面向 [Paseo](https://paseo.sh) 的多机 MCP 集中管理与手动迁移插件。
+一个面向 [Paseo](https://paseo.sh) 的多机 MCP 管理与 Skill 同步插件。
 
 它把分散在不同客户端配置文件里的 MCP Server 收拢到 Paseo 侧边栏的统一界面中，并借助 Paseo 原生加密中继（Relay）实现**多机集中查看、远程启停、参数差异对比对齐、连通性探测与显式手动迁移**——不做后台静默同步，每台机器始终保持独立可控。
 
@@ -18,7 +18,7 @@
   | **Cursor** | `~/.cursor/mcp.json` | JSON |
   | **Antigravity** | `~/.gemini/config/mcp_config.json` | JSON |
   | **Agents** | `~/.agents/mcp.json` | JSON |
-  | **Paseo 动态注入** | `agent.session_open` 生命周期钩子 | 运行时热注入 |
+  | **Paseo 动态注入** | `agent.open.before` 生命周期钩子 | 运行时热注入 |
 
 - **清晰的三态开关与无损停用**
   - **已启用**（绿色实线 `●`）：配置生效中。
@@ -35,6 +35,14 @@
   - **跨机对比与手动迁移**：自动按「仅源机存在 / 配置有差异 / 两机一致」分组；迁移前提供 Diff 预览、跨系统（Linux ↔ macOS）`stdio` 路径提醒，并支持在写入前直接微调 JSON 参数与冲突策略（覆盖 / 跳过 / 自动重命名）。
   - 同机跨客户端批量复制也复用同一套迁移流程。
 
+- **跨机器同步 Skills，同机使用软链接**
+  - **Skills → 单机管理** 按机器列出 Skills，每项显示已启用的客户端目录数。点击客户端切换启停，也可以选择全部启用或全部停用。停用时将原目录或软链接移入相邻的隐藏目录，重新启用时恢复。
+  - 点击 Skill 卡片上的 **打开文件**，选择共享库或客户端副本，进入子目录查看和编辑 UTF-8 文本（单文件最多 2 MiB）。保存会更新所选主机上的文件，通过软链接访问同一份 Skill 的客户端也会读到修改。
+  - 在 **Skills → 跨机同步** 中选择源机器、Skill 来源和目标机器，勾选 Skills 与目标客户端，再执行同步。跨机复用 Paseo Relay。
+  - 目标机器在 `$PASEO_HOME/plugin-data/paseo-mcp-center/skills` 保留一份共享目录，各客户端使用目录软链接。源和目标是同一台机器时，所选 Skill 的源客户端也会链接到共享库。之后通过任意链接编辑文件，同机使用该 Skill 的客户端都会读到改动。
+  - 扫描用户级目录中直接包含 `SKILL.md` 的 Skill 文件夹。支持 Codex / Agents、Claude Code、Claude Internal、Cursor、Antigravity 和界面列出的旧版目录。单个 Skill 可包含脚本、参考资料、二进制资源与空目录，并保留文件的可执行属性。单个 Skill 限 2 MiB、2,000 项，跳过 `.git`，含嵌套软链接或特殊文件的 Skill 会在列表中标为不可同步。
+  - 目标同名内容不同时默认整项跳过。选择 **覆盖并备份** 可替换，结果会列出备份路径。已有的同机软链接会读到更新后的共享副本。反向同步时交换源和目标机器。
+
 - **实测连通性与工具发现**
   - 内置 HTTP（支持 Streamable HTTP / SSE）和 `stdio` 探针，执行 `initialize` + `tools/list`，直接返回耗时、服务信息和暴露的工具列表。
 
@@ -48,7 +56,7 @@
 ## 环境要求
 
 - Paseo `>= 0.17.1`（需在 `config.json` 或 **Settings → Plugins** 中启用插件）
-- 如需跨机管理或迁移：各参与主机需已在 Paseo 中通过 Relay 完成配对，并各自安装本插件
+- 如需跨机管理或迁移：各参与主机需通过 Paseo Relay 完成配对，并各自安装支持相应功能的插件版本
 
 ---
 
@@ -84,7 +92,7 @@ paseo plugin update paseo-mcp-center
 任意一台机器打开 Paseo UI (MCP Center)
         │
         ▼
-  [本机插件进程] ──── node.* ────► 本机各客户端配置文件 & agent.session_open 注入
+  [本机插件进程] ──── node.* ────► 本机各客户端配置文件 & agent.open.before 注入
         │
         └── @getpaseo/client/node (createHostClient)
                   │
@@ -92,7 +100,7 @@ paseo plugin update paseo-mcp-center
           [Paseo Relay (E2EE)]
                   │
                   ▼
-        [远端主机插件进程] ────► 远端各客户端配置文件 & agent.session_open 注入
+        [远端主机插件进程] ────► 远端各客户端配置文件 & agent.open.before 注入
 ```
 
 所有节点完全对等，无中心同步单点，也不会在后台悄悄改动任何配置文件。
@@ -123,14 +131,14 @@ paseo-mcp-center/
   paseo-plugin.json        # 插件清单与 Git 安装构建步骤
   OVERVIEW.md              # Paseo 插件页说明
   index.client.tsx         # 注册 Screen、侧边栏入口与 Command Center 项
-  index.server.ts          # 注册 RPC 与 agent.session_open 钩子
+  index.server.ts          # 注册 RPC 与 agent.open.before 钩子
   shared/
     contracts.ts           # Zod Schema 与前后端 / 跨机 RPC 契约
   server/
     adapters.ts            # 7 个目标客户端的扫描、备份与原子读写适配器
     redact.ts              # 敏感字段脱敏与核心配置指纹计算
     probe.ts               # HTTP / stdio MCP 连通性与 tools/list 探针
-    inject.ts              # Paseo agent.session_open 动态注入
+    inject.ts              # Paseo agent.open.before 动态注入
     relay.ts               # 基于 Paseo Relay 的跨机插件 RPC 客户端连接池
     node-handlers.ts       # 单机节点 RPC 实现
     fleet-handlers.ts      # 多机编排与手动迁移 RPC 实现

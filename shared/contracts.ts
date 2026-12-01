@@ -2,6 +2,8 @@ import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
 export const PLUGIN_ID = "paseo-mcp-center";
+export const PLUGIN_INSTALL_HINT =
+  "请在目标机器的终端执行以下命令，安装完成后刷新 MCP Center。\npaseo plugin install github:BigLiao/paseo-mcp-center";
 
 export const CLIENT_TARGETS = [
   "claude",

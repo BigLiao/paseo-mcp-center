@@ -1,11 +1,11 @@
 {
   "id": "paseo-mcp-center",
   "name": "MCP Center",
-  "description": "Centralized MCP management and manual cross-machine migration across local clients and paired Paseo hosts.",
+  "description": "Manage MCP servers and sync agent skills across paired Paseo hosts, with a shared skill library on each machine.",
   "translations": {
     "zh-CN": {
       "name": "MCP Center",
-      "description": "多机 MCP 集中管理与经 Paseo Relay 手动迁移，支持本机各客户端独立开关与参数差异一键对齐。"
+      "description": "集中管理 MCP，经 Paseo Relay 跨机器同步 Skills，并通过软链接让本机客户端共享 Skills。"
     }
   },
   "media": [],
